@@ -47,13 +47,16 @@ python3 main.py
 ```
 
 En obrir-se, l'aplicació proposa el directori de dades i, en acceptar, llegeix tots els `.n43` que hi
-ha. El nom de cada fitxer (sense l'extensió) és el nom del banc: `banc_a.n43`, `banc_b.n43`...
+ha. El nom del fitxer, fins al primer `_` o fins a l'extensió, és el nom del banc: `bancA.n43`,
+`bancB.n43`... Per afegir moviments nous d'un banc, deixa-hi un altre fitxer amb el nom
+`<banc>_<el que vulguis>.n43` (p. ex. `bancA_2026-12.n43`). Si els fitxers d'un mateix banc es
+solapen, cada moviment es compta un sol cop.
 
 ### Extractes de targeta
 
 Molts bancs carreguen la targeta de crèdit al compte en un sol import (setmanal o mensual), i la
 despesa del dia a dia queda amagada. Si poses l'extracte de la targeta al directori de dades amb el
-nom `<banc>_targeta_<el que vulguis>.xls` (p. ex. `banc_a_targeta_1.xls`), l'aplicació:
+nom `<banc>_targeta_<el que vulguis>.xls` (p. ex. `bancA_targeta_1.xls`), l'aplicació:
 
 - n'afegeix les compres com a moviments del banc `<banc>_targeta`, amb el comerç com a concepte, i
   les categoritza com la resta;
@@ -75,9 +78,10 @@ Les dades (extractes, categories i configuració) es busquen per aquest ordre:
 
 ```text
 ~/.comptes2/
-├── banc_a.n43
-├── banc_b.n43
-├── banc_a_targeta_1.xls
+├── bancA.n43
+├── bancA_2026-12.n43
+├── bancB.n43
+├── bancA_targeta_1.xls
 ├── categories.json
 └── config.json
 ```
