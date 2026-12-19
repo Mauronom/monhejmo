@@ -258,3 +258,10 @@ def test_text_resum_previsio_diu_d_on_surt_el_rang_quan_esta_calibrat():
 
     assert "Saldo previst (i rang probable, segons l'error de 42 previsions passades):\n" in \
         text_resum_previsio(ResultatPrevisio(previsio, {}, base.resum))
+
+
+def test_text_moviments_carregats():
+    from infra.ui_freesimplegui import text_moviments_carregats
+
+    assert text_moviments_carregats(1744, "/dades/inventades", 0.42) == \
+        "1744 moviments carregats de /dades/inventades (0,4 s)"

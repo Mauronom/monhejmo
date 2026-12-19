@@ -1,19 +1,12 @@
 from collections import Counter
 from pathlib import Path
 from domain import Moviment, FontMoviments
+from .lector_norma43 import llegir_norma43
 
 
 def _llegir_fitxer_n43(path):
-    """Les tuples (data, concepte, import, saldo) d'un fitxer Norma 43, amb norma43parser."""
-    from norma43parser import Norma43Parser, DateFormat
-    parser = Norma43Parser(DateFormat.ENGLISH)  # Utilitza AAAAMMDD
-    with open(path, "r", encoding="latin-1", errors="ignore") as f:
-        doc = parser.parse(f.read())
-    return [(line.transaction_date,
-             line.extra_information[0].replace('      ', ' ').strip(),
-             line.amount,
-             line.balance)
-            for account in doc.accounts for line in account.movement_lines]
+    """Les tuples (data, concepte, import, saldo) d'un fitxer Norma 43."""
+    return llegir_norma43(Path(path).read_text(encoding="latin-1", errors="ignore"))
 
 
 class RepositoriMovimentsNorma43(FontMoviments):

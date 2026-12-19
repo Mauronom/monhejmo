@@ -145,6 +145,12 @@ def files_moviments(moviments, saldos_totals):
             for m, total in zip(moviments, saldos_totals)]
 
 
+def text_moviments_carregats(quants, directori, segons):
+    """El text de la barra d'estat després de carregar els moviments."""
+    durada = f"{segons:.1f}".replace(".", ",")
+    return f"{quants} moviments carregats de {directori} ({durada} s)"
+
+
 def _data_valida_o_buida(text):
     return not (text or "").strip() or llegir_data(text) is not None
 
@@ -205,6 +211,7 @@ class UIFreeSimpleGUI:
             [sg.Text("Total: "), sg.Text("0.00", key="-Total-"),
              sg.Text("Diari: "), sg.Text("0.00", key="-Diari-"),
              sg.Text("Mensual: "), sg.Text("0.00", key="-Mensual-")],
+            [sg.Text("", key="-ESTAT-", font=("Arial", 14), expand_x=True)],
         ]
         self.window = sg.Window("Moviments Bancaris", layout, finalize=True, resizable=True, size=(1200, 700))
         self._finestra_categories_actual = None  # Finestra de categories, mentre està oberta
@@ -728,16 +735,31 @@ class UIFreeSimpleGUI:
         window.close()
 
         if canviat and self._directori_carregat is not None:
-            self._casos.carregar_moviments.execute(self._directori_carregat)
+            self._carregar_moviments(self._directori_carregat)
             self._aplicar_filtres()
 
     # --- Bucle principal -----------------------------------------------------
+
+    def _carregar_moviments(self, directori):
+        """Carrega els moviments del directori i diu a la barra d'estat què està fent i què ha fet."""
+        import time
+        self.window["-ESTAT-"].update(f"Carregant moviments de {directori}…")
+        self.window.set_cursor("watch")
+        self.window.refresh()  # Perquè el missatge es vegi abans de començar
+        inici = time.perf_counter()
+        try:
+            resultat = self._casos.carregar_moviments.execute(directori)
+        finally:
+            self.window.set_cursor("arrow")
+        self.window["-ESTAT-"].update(
+            text_moviments_carregats(len(resultat.moviments), directori, time.perf_counter() - inici))
+        return resultat
 
     def _carregar(self):
         """Demana el directori, carrega els moviments i els mostra."""
         directori = self.demanar_directori()
         self._directori_carregat = directori
-        self._mostrar_resultat(self._casos.carregar_moviments.execute(directori))
+        self._mostrar_resultat(self._carregar_moviments(directori))
 
     def run(self):
         """Carrega els moviments i executa el bucle principal de la finestra."""
