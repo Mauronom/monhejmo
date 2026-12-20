@@ -6,8 +6,7 @@ from decimal import Decimal
 from domain import PuntGrafica, Previsio, Suposit, calcular_punts, preveure, sumar_mesos, es_dins_algun
 
 BANC_PREVISIO = "Previsió"
-MESOS_PREVISIO_PASSADA = 6
-BANC_PREVISIO_PASSADA = f"Previsió de fa {MESOS_PREVISIO_PASSADA} mesos"
+MESOS_PREVISIONS_PASSADES = (3, 6)
 FRANJA = "Rang probable"
 MESOS_RESUM = (3, 6, 12)
 
@@ -50,16 +49,20 @@ def _franja(previsio):
             "baix": [s - m for s, m in zip(saldos, marges)], "alt": [s + m for s, m in zip(saldos, marges)]}
 
 
-def _punts_previsio_passada(moviments, criteris_despeses, criteris_ingressos, config):
+def banc_previsio_passada(mesos):
+    return f"Previsió de fa {mesos} mesos"
+
+
+def _punts_previsio_passada(moviments, criteris_despeses, criteris_ingressos, config, mesos):
     """
-    La previsió que s'hauria fet fa MESOS_PREVISIO_PASSADA mesos (amb només els moviments d'abans),
+    La previsió que s'hauria fet fa `mesos` mesos (amb només els moviments d'abans),
     fins avui: es veu al costat del saldo real per saber si la previsió és fiable. Els moviments de
     les categories excloses que hi ha hagut des de llavors (p. ex. obres) hi entren com a supòsits,
     tal com s'haurien hagut d'entrar, perquè la comparació sigui justa. Cap punt si no hi ha
     moviments d'abans.
     """
     avui = max(m.data for m in moviments)
-    tall = sumar_mesos(avui, -MESOS_PREVISIO_PASSADA)
+    tall = sumar_mesos(avui, -mesos)
     passats = [m for m in moviments if m.data <= tall]
     if not passats:
         return []
@@ -68,8 +71,8 @@ def _punts_previsio_passada(moviments, criteris_despeses, criteris_ingressos, co
                 if inici < m.data <= avui and es_dins_algun(m.categoria, config.categories_excloses)]
     # Un mes més, perquè el darrer moviment d'abans del tall pot ser uns dies anterior; es talla a avui
     previsio = preveure(passats, criteris_despeses, criteris_ingressos,
-                        replace(config, horitzo_mesos=MESOS_PREVISIO_PASSADA + 1), excloses, calibrar=False)
-    return _punts_previsio(previsio, BANC_PREVISIO_PASSADA,
+                        replace(config, horitzo_mesos=mesos + 1), excloses, calibrar=False)
+    return _punts_previsio(previsio, banc_previsio_passada(mesos),
                            [m for m in previsio.moviments_amb_suposits if m.data <= avui])
 
 
@@ -77,7 +80,7 @@ class PreveureSaldo:
     """
     Previsió del saldo total a partir de tots els moviments de la sessió (no del filtre), sempre
     amb els supòsits (moviments nous i fixos que s'acaben): retorna la previsió, la gràfica
-    (saldo total real, previsió i rang probable) i el saldo previst a 3, 6 i 12 mesos.
+    (saldo total real, previsió, rang probable i les previsions de fa 3 i 6 mesos) i el saldo previst a 3, 6 i 12 mesos.
     """
 
     def __init__(self, sessio, config_despeses, config_ingressos, config_previsio, repositori_suposits,
@@ -107,11 +110,12 @@ class PreveureSaldo:
             punts += _punts_previsio(previsio)
             discontinues = (BANC_PREVISIO,)
             franges = [_franja(previsio)]
-            passada = _punts_previsio_passada(moviments, self._config_despeses.get_criteris(),
-                                              self._config_ingressos.get_criteris(), config)
-            if passada:
-                punts += passada
-                discontinues += (BANC_PREVISIO_PASSADA,)
+            for mesos in MESOS_PREVISIONS_PASSADES:
+                passada = _punts_previsio_passada(moviments, self._config_despeses.get_criteris(),
+                                                  self._config_ingressos.get_criteris(), config, mesos)
+                if passada:
+                    punts += passada
+                    discontinues += (banc_previsio_passada(mesos),)
 
         resum = [ResumPrevisio(mesos, data, previsio.saldo_a(data, amb_suposits=True), previsio.marge_a(data))
                  for mesos in MESOS_RESUM if mesos <= config.horitzo_mesos and previsio.data_inici

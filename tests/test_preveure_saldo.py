@@ -32,12 +32,13 @@ def test_la_grafica_te_el_total_real_i_la_previsio_que_hi_enllaça():
     punts = resultat.grafica["punts"]
     reals = [p for p in punts if p.banc == "Total"]
     previstos = [p for p in punts if p.banc == "Previsió"]
-    assert {p.banc for p in punts} == {"Total", "Previsió"}  # sense el detall per banc ni el SIALP
+    # Sense el detall per banc ni el SIALP; amb 6 mesos de dades, hi ha la previsió de fa 3 mesos
+    assert {p.banc for p in punts} == {"Total", "Previsió", "Previsió de fa 3 mesos"}
     assert reals[-1].data == date(2025, 6, 28) and reals[-1].saldo == Decimal(1000 + 6 * 1200)
     # La previsió comença on acaba el real
     assert (previstos[0].data, previstos[0].saldo) == (reals[-1].data, reals[-1].saldo)
     assert previstos[-1].saldo == resultat.previsio.moviments_amb_suposits[-1].saldo
-    assert resultat.grafica["linies_discontinues"] == ("Previsió",)
+    assert resultat.grafica["linies_discontinues"] == ("Previsió", "Previsió de fa 3 mesos")
 
 
 def test_el_resum_dona_el_saldo_previst_a_3_6_i_12_mesos_dins_de_l_horitzo():
@@ -55,7 +56,9 @@ def test_la_previsio_ja_inclou_els_suposits():
 
     resultat = _cas(_historic(), suposits=[parquing]).execute()
 
-    assert {p.banc for p in resultat.grafica["punts"]} == {"Total", "Previsió"}  # una sola previsió
+    # Una sola previsió d'avui (no n'hi ha una altra sense els supòsits)
+    assert {p.banc for p in resultat.grafica["punts"] if not p.banc.startswith("Previsió de fa")} == \
+        {"Total", "Previsió"}
     assert "Pàrquing" in [p.concepte for p in resultat.grafica["punts"] if p.banc == "Previsió"]
     assert resultat.resum[0].saldo == sense.resum[0].saldo - 3 * 100  # juliol, agost i setembre
 
@@ -126,6 +129,26 @@ def test_la_grafica_mostra_la_previsio_que_s_hauria_fet_fa_6_mesos():
     # Amb un històric tan regular, encerta el saldo d'avui
     assert passada[-1].saldo == real[date(2025, 12, 28)]
     assert "Previsió de fa 6 mesos" in resultat.grafica["linies_discontinues"]
+
+
+def test_la_grafica_mostra_tambe_la_previsio_que_s_hauria_fet_fa_3_mesos():
+    resultat = _cas(_historic_llarg()).execute()
+
+    punts = resultat.grafica["punts"]
+    passada = [p for p in punts if p.banc == "Previsió de fa 3 mesos"]
+    real = {p.data: p.saldo for p in punts if p.banc == "Total"}
+    assert (passada[0].data, passada[0].saldo) == (date(2025, 9, 28), real[date(2025, 9, 28)])
+    assert passada[-1].data == date(2025, 12, 28)
+    assert passada[-1].saldo == real[date(2025, 12, 28)]
+    assert "Previsió de fa 3 mesos" in resultat.grafica["linies_discontinues"]
+
+
+def test_amb_dades_de_fa_3_mesos_pero_no_de_fa_6_nomes_hi_ha_la_de_fa_3():
+    resultat = _cas(_historic_llarg(mesos=5)).execute()
+
+    bancs = {p.banc for p in resultat.grafica["punts"]}
+    assert "Previsió de fa 3 mesos" in bancs
+    assert "Previsió de fa 6 mesos" not in bancs
 
 
 def test_sense_dades_de_fa_6_mesos_no_hi_ha_previsio_passada():
